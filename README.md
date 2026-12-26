@@ -20,3 +20,5 @@ python -B serve.py
 已有明文 UI 导出目录可额外传入 `--ui-assets <目录>`。该目录应保留 `Assets/Beyond/...` 资产路径，或 `gameplay/ui/...` 路径，并包含 `*.prefab.json`、PNG 等实际文件。导入工具不解密资源，也不下载游戏文件。
 
 生成数据与本机资产不提交到 Git。数据来源与当前边界见 [资源说明](resources.md)。
+
+需要补充的文件见 [第一批缺失资源](missing-resources.md)；已知原始文件路径见 [需求清单](required-assets.json)。
