@@ -1,3 +1,4 @@
+import {renderNativeLayout} from './native-layout.js';
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const text = value => escape(value).replace(/\n/g, '<br>');
@@ -24,9 +25,10 @@ function openDialog(title, body, wide = false) {
 }
 function coverage() {
   const records = data.coverage.panels;
-  openDialog('资源状态', `<p class="notice">当前使用真实明文配置构建页面结构。原版布局和贴图尚未补齐，因此页面中的尺寸、色彩和字体是临时样式。</p>
-    <div class="coverage-summary"><div><b>${data.coverage.source_page_count ?? 0}/${records.length}</b><span>根预制体已提供</span></div><div><b>${records.filter(p => p.layout_available).length}/${records.length}</b><span>保留完整身份的布局已导入</span></div><div><b>${data.coverage.media_count}</b><span>实际图片 / 字体文件</span></div></div>
-    <div class="coverage-list">${records.map(p => `<article><div><strong>${escape(p.name)}</strong><span class="tag ${p.layout_available ? 'ok' : ''}">${p.layout_available ? '布局已导入，视觉待核对' : p.source_file_present ? '文件已提供，引用身份不完整' : '布局尚未导出'}</span></div>${(p.import_issues || []).map(issue=>`<p class="import-issue">${escape(issue)}</p>`).join('')}${p.candidates.map((path, i) => `<p><span>${i ? '通用回退' : 'PC 优先'}</span><code>${escape(path)}</code><small>${p.listed.includes(path) ? '已有路径引用' : '本地路径目录未列出'}</small></p>`).join('')}</article>`).join('')}</div>
+  openDialog('资源状态', `<p class="notice">九份预制体的控件树已导入，可在“原版布局”查看锚点、尺寸和键鼠状态。图片像素仍缺失，字体暂用系统字形；主界面、角色和工业计划中的资料浏览页仍采用网页预览样式。</p>
+    <div class="coverage-summary"><div><b>${data.coverage.source_page_count ?? 0}/${records.length}</b><span>根预制体已提供</span></div><div><b>${records.filter(p => p.layout_available).length}/${records.length}</b><span>控件层级已导入</span></div><div><b>${data.coverage.font_metrics?.length || 0}</b><span>TMP 字形配置</span></div><div><b>${data.coverage.media_count}</b><span>可用图片 / 字体文件</span></div></div>
+    <p class="muted small">${(data.coverage.font_metrics || []).map(f=>`${escape(f.name)}：${f.glyph_count} 字形`).join('；')}。字形配置与实际字体像素分别统计。</p>
+    <div class="coverage-list">${records.map(p => `<article><div><strong>${escape(p.name)}</strong><span class="tag ${p.layout_available ? 'ok' : ''}">${p.layout_available ? '层级已导入，贴图待补' : p.source_file_present ? '文件已提供，引用需检查' : '布局尚未导出'}</span></div>${(p.import_issues || []).map(issue=>`<p class="import-issue">${escape(issue)}</p>`).join('')}${p.layout_available?`<p class="small muted">${p.node_count} 个控件 · ${p.pc_state_count || 0} 个明确的键鼠状态配置</p>`:''}${p.candidates.map((path, i) => `<p><span>${i ? '通用回退' : 'PC 优先'}</span><code>${escape(path)}</code><small>${p.listed.includes(path) ? '已有路径引用' : '本地路径目录未列出'}</small></p>`).join('')}</article>`).join('')}</div>
     <p class="muted">键鼠输入优先 PC 变体，没有时使用通用预制体。路径存在不等于文件已导出。资源导入只读取明文文件。</p>`, true);
 }
 function home() {
@@ -34,7 +36,7 @@ function home() {
     <div class="home-panels"><a class="feature feature-character" href="#characters"><div class="feature-art">${icon('character', 112)}</div><span class="feature-number">01 / CHARACTER</span><div class="feature-caption"><div><h2>角色</h2><p>总览 / 武器 / 装备 / 潜能</p></div>${icon('arrow', 32)}</div><div class="feature-meta">${data.characters.length} 份静态资料<span>进入系统</span></div></a>
     <a class="feature feature-industry" href="#industry"><div class="feature-art">${icon('industry', 112)}</div><span class="feature-number">02 / INDUSTRIAL PLAN</span><div class="feature-caption"><div><h2>工业计划</h2><p>基础工业计划 / 武陵工业计划</p></div>${icon('arrow', 32)}</div><div class="feature-meta">${Object.keys(data.industry.nodes).length} 个配置节点<span>进入系统</span></div></a>
     <div class="pending-panels"><div class="pending-title">后续操作页面</div>${['队伍编成','武器养成','装备管理','基地管理'].map((name, i) => `<div><span>${String(i+3).padStart(2,'0')}</span><b>${name}</b><small>待接入</small></div>`).join('')}<p>按页面逐步补齐。当前不展示模拟的账号进度。</p></div></div>
-    <div class="home-status"><div><span class="cross">+</span><span>当前资料来源</span><b>本地明文表与 Lua</b></div><div><span>布局与贴图</span><button data-action="coverage">尚未补齐 ${icon('arrow',16)}</button></div><div><span>账号连接</span><b class="muted">未接入</b></div></div>
+    <div class="home-status"><div><span class="cross">+</span><span>当前资料来源</span><b>本地明文表与 Lua</b></div><div><span>布局与贴图</span><button data-action="coverage">9 份层级已导入，贴图待补 ${icon('arrow',16)}</button></div><div><span>账号连接</span><b class="muted">未接入</b></div></div>
     <div class="preview-note">页面结构预览 · 视觉参数尚未与原版 PC 预制体对齐</div></section>`;
 }
 function characterList() {
@@ -58,7 +60,7 @@ function character() {
   if (state.tab === 'potential') pane = `<div class="pane-label">潜能 <span>配置预览</span></div><div class="potential-list">${c.potential.map(p=>`<button data-potential="${p.level}"><span>${String(p.level).padStart(2,'0')}</span><b>${escape(p.name)}</b><small>查看</small></button>`).join('') || '<p class="muted">当前角色未提供潜能配置</p>'}</div><p class="muted small">潜能的实际解锁状态未接入。</p>`;
   app.innerHTML = `<section class="character-page"><aside class="character-sidebar"><div class="sidebar-heading"><h2>角色</h2><span id="characterCount"></span></div><label class="search"><span>⌕</span><input id="characterSearch" type="search" placeholder="搜索角色" value="${escape(state.search)}" aria-label="搜索角色"></label><div id="characterList" class="character-list"></div><p class="sidebar-note">静态资料目录<br>不代表账号持有角色</p></aside>
     <div class="character-stage"><div class="stage-top"><span class="eyebrow">CHARACTER / ${escape(c.profession)}</span><span class="stars">${'◆'.repeat(c.rarity || 0)}</span></div><div class="character-title"><span>${escape(c.english_name || '')}</span><h1>${escape(c.name)}</h1><div class="tag-row"><span class="tag">${escape(c.profession)}</span><span class="tag">${escape(elements[c.element] || c.element)}</span></div></div><div class="portrait-placeholder"><span>${escape(c.name.slice(0,1))}</span><small>角色立绘资源尚未导出</small></div><div class="stage-bottom"><span>${escape(c.department || 'ENDFIELD INDUSTRIES')}</span><span>资料模式</span></div></div>
-    <aside class="character-detail"><nav class="character-tabs" aria-label="角色资料页签">${tabs.map(([id,name])=>`<button class="${state.tab===id?'active':''}" data-tab="${id}">${name}</button>`).join('')}</nav><div class="level-picker"><div><span>资料等级</span><b>Lv.${escape(level?.level ?? '—')}<small>突破 ${escape(level?.break_stage ?? '—')}</small></b></div><select id="levelSelect" aria-label="选择资料等级">${c.levels.map((l,i)=>`<option value="${i}" ${i===state.level?'selected':''}>Lv.${l.level} · 突破 ${l.break_stage}</option>`).join('')}</select></div><div class="detail-pane">${pane}</div><div class="detail-bottom">角色页面的布局和立绘待补齐。</div></aside></section>`;
+    <aside class="character-detail"><nav class="character-tabs" aria-label="角色资料页签">${tabs.map(([id,name])=>`<button class="${state.tab===id?'active':''}" data-tab="${id}">${name}</button>`).join('')}</nav><div class="level-picker"><div><span>资料等级</span><b>Lv.${escape(level?.level ?? '—')}<small>突破 ${escape(level?.break_stage ?? '—')}</small></b></div><select id="levelSelect" aria-label="选择资料等级">${c.levels.map((l,i)=>`<option value="${i}" ${i===state.level?'selected':''}>Lv.${l.level} · 突破 ${l.break_stage}</option>`).join('')}</select></div><div class="detail-pane">${pane}</div><div class="detail-bottom">本页为静态资料浏览；预制体控件树见“原版布局”，立绘待补。</div></aside></section>`;
   characterList();
 }
 function industryLayout(group) {
@@ -66,7 +68,8 @@ function industryLayout(group) {
   const nodes = group.nodes.map(id => table.nodes[id]).filter(Boolean);
   const categories = group.categories.map(id=>({...table.categories[id]})).sort((a,b)=>a.order-b.order);
   const layers = group.layers.map(id=>({...table.layers[id]})).sort((a,b)=>a.order-b.order);
-  const cw=112,ch=76,xd=cw*(1+group.spacing_x),yd=ch*(1+group.spacing_y);
+  const native=data.industry.native_layout;
+  const cw=native?.cell_width || 112,ch=native?.cell_height || 76,xd=cw*(1+group.spacing_x),yd=ch*(1+group.spacing_y),originX=native?.config?.X_ORI ?? 120;
   let width=0,height=0;
   for (const category of categories) {
     const max=Math.max(category.start_x,...nodes.filter(n=>n.category===category.id).map(n=>n.position[0]));
@@ -82,9 +85,9 @@ function industryLayout(group) {
   for(const node of nodes) {
     const cat=categories.find(c=>c.id===node.category), layer=layers.find(l=>l.id===node.layer);
     if(!cat || !layer) continue;
-    positions[node.id]={x:120+cat.offset+(node.position[0]-cat.start_x)*xd+group.category_padding*cw,y:62+layer.offset+(node.position[1]-layer.start_y)*yd+group.layer_padding*ch};
+    positions[node.id]={x:originX+cat.offset+(node.position[0]-cat.start_x)*xd+group.category_padding*cw,y:62+layer.offset+(node.position[1]-layer.start_y)*yd+group.layer_padding*ch};
   }
-  return {nodes,categories,layers,positions,width:width+156,height:height+100,cw,ch};
+  return {nodes,categories,layers,positions,width:width+originX+36,height:height+100,cw,ch,originX,lineWidth:native?.config?.LINE_WIDTH || 1.2};
 }
 function industry() {
   const group=data.industry.groups.find(g=>g.id===state.group) || data.industry.groups[0];
@@ -95,9 +98,9 @@ function industry() {
   const edges=graph.nodes.flatMap(n=>n.prerequisites.map(id=>[id,n.id])).filter(([from,to])=>graph.positions[from]&&graph.positions[to]);
   app.innerHTML=`<section class="industry-page"><header class="page-heading"><div><span class="eyebrow">INDUSTRIAL PLAN</span><h1>工业计划</h1></div><nav class="region-tabs" aria-label="工业计划地区">${data.industry.groups.slice().reverse().map(g=>`<button class="${g.id===group.id?'active':''}" data-group="${g.id}">${escape(g.name)}</button>`).join('')}</nav><div class="points"><small>${escape(group.point_name)}</small><b>—<span>未接入账号</span></b></div></header>
     <div class="industry-workspace"><div class="tree-area"><div class="tree-toolbar"><div class="stage-links">${graph.layers.map(l=>`<button data-layer="${l.id}">${escape(l.name)}</button>`).join('')}</div><span>${graph.nodes.length} 项静态配置</span></div><div id="techViewport" class="tech-viewport" tabindex="0" aria-label="工业计划节点，支持滚动浏览"><div class="tech-canvas" style="width:${graph.width}px;height:${graph.height}px">
-    ${graph.categories.map(c=>`<div class="category-heading" style="left:${120+c.offset}px;width:${c.width}px">${escape(c.name)}</div>`).join('')}
+    ${graph.categories.map(c=>`<div class="category-heading" style="left:${graph.originX+c.offset}px;width:${c.width}px">${escape(c.name)}</div>`).join('')}
     ${graph.layers.map((l,i)=>`<div class="layer-band" id="${l.id}" style="top:${62+l.offset}px;height:${l.height}px;width:${graph.width-30}px"><span><small>PHASE ${String(i+1).padStart(2,'0')}</small>${escape(l.name)}</span></div>`).join('')}
-    <svg class="tech-lines" width="${graph.width}" height="${graph.height}" aria-hidden="true">${edges.map(([from,to])=>{const a=graph.positions[from],b=graph.positions[to];return `<path d="M${a.x+graph.cw/2},${a.y+graph.ch} V${(a.y+graph.ch+b.y)/2} H${b.x+graph.cw/2} V${b.y}"/>`;}).join('')}</svg>
+    <svg class="tech-lines" width="${graph.width}" height="${graph.height}" style="--node-line-width:${graph.lineWidth}px" aria-hidden="true">${edges.map(([from,to])=>{const a=graph.positions[from],b=graph.positions[to];return `<path d="M${a.x+graph.cw/2},${a.y+graph.ch} V${(a.y+graph.ch+b.y)/2} H${b.x+graph.cw/2} V${b.y}"/>`;}).join('')}</svg>
     ${graph.nodes.filter(n=>graph.positions[n.id]).map(n=>{const p=graph.positions[n.id];return `<button class="tech-node ${n.id===state.node?'selected':''} ${n.default_hidden?'hidden-config':''}" data-node="${n.id}" style="left:${p.x}px;top:${p.y}px;width:${graph.cw}px;height:${graph.ch}px"><span class="node-mark">${icon('diamond',18)}</span><strong>${escape(n.name)}</strong><small>${n.cost_points} 点${n.default_hidden?' · 隐藏配置':''}</small></button>`;}).join('')}</div></div><div class="tree-hint">节点与前置关系来自原表 · 图标、尺寸与配色待补齐</div></div><aside class="tech-detail" id="techDetail">${nodeDetail(selected,group)}</aside></div></section>`;
 }
 function nodeDetail(node,group) {
@@ -107,10 +110,13 @@ function nodeDetail(node,group) {
 function render() {
   if(!data) return;
   const route=location.hash.slice(1) || 'home';
-  $('.primary-nav').querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.hash===`#${route}`));
+  $('.primary-nav').querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.hash===`#${route.split('/')[0]}`));
   app.removeAttribute('aria-busy');
-  if(route==='characters') character(); else if(route==='industry') industry(); else home();
+  if(route.startsWith('native'))renderNativeLayout(app,data,route.split('/')[1] || 'MainHud').catch(error=>{app.innerHTML=`<div class="loading error">布局读取失败：${escape(error.message)}</div>`;});
+  else if(route==='characters') character(); else if(route==='industry') industry(); else home();
 }
+document.addEventListener('native-layout-info',event=>{const d=event.detail;openDialog('原始布局状态',`<p class="notice">${escape(d.name)}：${d.controls} 个控件，${d.pc} 个键鼠状态配置，${d.gaps} 个待处理状态、${d.unknownTypes} 种脚本引用待识别，当前绘制中有 ${d.pixels} 个图片引用缺少像素。</p><p class="paragraph">根画布由网页宿主初始化；子控件读取原始锚点、尺寸、层级与状态配置。这是静态布局预览，尚未执行游戏里的动态列表和动画，也未连接账号操作。</p>`);});
+document.addEventListener('native-control-preview',event=>{openDialog('控件预览',`<p class="notice">${escape(event.detail.name)}：操作尚未接入。</p><p class="muted small">该控件按原始预制体呈现，当前不会向游戏提交请求。</p>`);});
 function unavailable(title, body) {
   openDialog(title, `<p class="notice">${body}</p><div class="operation-state"><span>账号连接</span><b>尚未接入</b></div><div class="dialog-actions"><button class="outline-button" data-action="close">返回</button><button class="yellow-button" disabled>提交不可用</button></div>`);
 }

@@ -4,6 +4,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+from native_ui import validate_document
 
 ROOT = Path(__file__).resolve().parents[1]
 NUMERIC_REF = re.compile(r'^@(\d+):(-?\d+)$')
@@ -33,8 +34,20 @@ def inspect_exports(directory):
             continue
         document = json.loads(path.read_text(encoding='utf-8'))
         if not isinstance(document, list):
+            validation = validate_document(document)
             panels.append({'name': name, 'path': row.get('path'), 'file': str(path),
-                           'format': 'structured', 'bundle': row.get('bundle')})
+                           'format': 'structured', 'bundle': row.get('bundle'),
+                           'validation': validation, 'object_count': len(document['objects']),
+                           'external_file_table_present': 'externals' in document or 'files' in document,
+                           'issues': ([f'本地对象引用缺少 {len(validation["missing_local_references"])} 项'] if validation['missing_local_references'] else [])
+                                     + ([f'外部文件表缺少 {len(validation["missing_external_file_entries"])} 项'] if validation['missing_external_file_entries'] else []),
+                           'textures': [{'name': o.get('name'), 'path_id': str(o['path_id']),
+                                         'width': o['data'].get('m_Width'), 'height': o['data'].get('m_Height'),
+                                         'format': o['data'].get('m_TextureFormat'),
+                                         'stream': o['data'].get('m_StreamData'),
+                                         'inline_byte_count': len(o['data'].get('image data') or [])}
+                                        for o in document['objects'] if o['type'] == 'Texture2D'],
+                           'png_count': len(list(path.parent.rglob('*.png')))})
             continue
         names = Counter(f"@{o['type']}:{o.get('name', '')}" for o in document)
         references = [ref for obj in document for ref in walk_references(obj.get('data', {}))]

@@ -5,6 +5,7 @@ import re
 import shutil
 from pathlib import Path
 from audit_ui_exports import inspect_exports
+from native_ui import build_script_registry, compile_layout, compile_fonts
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'Assets/Beyond/DynamicAssets/'
@@ -44,55 +45,8 @@ def canonical(path):
     return None
 
 
-def ref_id(value, file=0):
-    if not isinstance(value, dict) or not value.get('m_PathID'):
-        return None
-    external = value.get('m_FileID', 0)
-    return f'{file}:{value["m_PathID"]}' if not external else f'external:{external}:{value["m_PathID"]}'
-
-
-def convert_prefab(path):
-    doc = read_json(path)
-    objects = doc.get('objects', [])
-    if not isinstance(objects, list):
-        raise ValueError(f'不支持的预制体结构：{path}')
-    names = {}
-    transforms = {}
-    components = {}
-    for obj in objects:
-        file = obj.get('file', 0)
-        identity = f'{file}:{obj.get("path_id")}'
-        data = obj.get('data', {})
-        if obj.get('type') == 'GameObject':
-            names[identity] = data.get('m_Name', obj.get('name', ''))
-        owner = ref_id(data.get('m_GameObject'), file)
-        if obj.get('type') in {'RectTransform', 'Transform'}:
-            transforms[identity] = (owner, data)
-        elif owner:
-            components.setdefault(owner, []).append(obj)
-    nodes = []
-    for identity, (owner, data) in transforms.items():
-        parent = ref_id(data.get('m_Father'), int(identity.split(':')[0]))
-        node = {
-            'id': identity, 'name': names.get(owner, ''), 'parent': parent,
-            'rect': {k: data[k] for k in ['m_AnchorMin', 'm_AnchorMax', 'm_AnchoredPosition',
-                    'm_SizeDelta', 'm_Pivot', 'm_LocalScale', 'm_LocalRotation'] if k in data},
-            'components': [],
-        }
-        for component in components.get(owner, []):
-            body = component.get('data', {})
-            entry = {'type': component.get('class_name') or component.get('type')}
-            entry['style'] = {k: body[k] for k in ['m_Text', 'm_text', 'm_Color', 'm_color',
-                             'm_FontSize', 'm_fontSize', 'm_Spacing', 'm_Padding',
-                             'm_ChildAlignment', 'm_Interactable'] if k in body}
-            for key in ['m_Sprite', 'm_FontAsset', 'm_fontAsset', 'm_Font']:
-                if key in body:
-                    entry[key] = ref_id(body[key], component.get('file', 0))
-            node['components'].append(entry)
-        nodes.append(node)
-    return {'name': doc.get('name'), 'nodes': nodes,
-            'omitted_media_count': len(doc.get('omitted_media', [])),
-            'unresolved_reference_count': len(doc.get('unresolved_references', []))}
+def convert_prefab(path, registry=None, translations=None):
+    return compile_layout(read_json(path), registry, translations)
 
 
 def main():
@@ -192,6 +146,10 @@ def main():
             if row.get('path'):
                 received[row['path'].lower()] = row
     panels = []
+    registry = build_script_registry(roots[0])
+    fonts = compile_fonts(roots[0] / 'ui/fonts')
+    write_json(ROOT / 'web/data/fonts.json', fonts)
+    native_industry = None
     for name, default_folder in PANELS.items():
         match = re.search(r'^    ' + re.escape(name) + r'\s*=\s*\{(.*?)^    \},?', panel_text, re.M | re.S)
         if not match:
@@ -201,11 +159,13 @@ def main():
         base = f'{PREFIX}Gameplay/UI/Prefabs/{folder}/{name}Panel'
         candidates = [base + '_PC.prefab', base + '.prefab']
         available = next((exported[p.lower()] for p in candidates if p.lower() in exported), None)
+        supplied = next((received[p.lower()] for p in candidates if p.lower() in received), None)
+        if not available and supplied and supplied['format'] == 'structured' and not supplied.get('issues'):
+            available = Path(supplied['file'])
         record = {'name': name, 'folder': folder, 'candidates': candidates,
                   'listed': [p for p in candidates if p.lower() in listed],
                   'layout_available': available is not None, 'layout': None,
                   'source': 'LuaScripts/UI/Panels/PanelConfig.lua'}
-        supplied = next((received[p.lower()] for p in candidates if p.lower() in received), None)
         record['source_file_present'] = bool(available or supplied)
         if supplied:
             record['supplied_file'] = supplied['file']
@@ -213,11 +173,20 @@ def main():
             record['import_issues'] = supplied.get('issues', [])
             record['ambiguous_reference_uses'] = supplied.get('ambiguous_reference_uses', 0)
         if available:
-            layout = convert_prefab(available)
+            layout = convert_prefab(available, registry, cn)
             dest = ROOT / f'web/data/layouts/{name}.json'
             write_json(dest, layout)
             record.update(layout=f'data/layouts/{name}.json', node_count=len(layout['nodes']),
-                          omitted_media_count=layout['omitted_media_count'])
+                          omitted_media_count=layout['omitted_media_count'],
+                          pc_state_count=len(layout['pc_states']['applied']),
+                          pc_state_gaps=len(layout['pc_states']['unsupported']))
+            if name == 'FacTechTree':
+                bound = layout['bindings'].get('nodeCell', {}).get('node')
+                node = next((n for n in layout['nodes'] if n['id'] == bound), None)
+                if node:
+                    native_industry = {'cell_width': node['rect']['m_SizeDelta']['x'],
+                                       'cell_height': node['rect']['m_SizeDelta']['y'],
+                                       'config': layout['config']}
         panels.append(record)
     # 只复制相关 UI 纹理：排除技能、地图与背包，避免整份游戏资产进入网页。
     media_count = 0
@@ -238,9 +207,11 @@ def main():
             media_count += 1
     catalog = {'characters': characters, 'attribute_labels': attribute_labels,
                'weapons': weapons, 'equipment': equipment,
-               'industry': {'groups': groups, 'categories': categories, 'layers': layers, 'nodes': nodes},
+               'industry': {'groups': groups, 'categories': categories, 'layers': layers, 'nodes': nodes,
+                            'native_layout': native_industry},
                'coverage': {'panels': panels, 'media_count': media_count,
                             'source_page_count': sum(p['source_file_present'] for p in panels),
+                            'font_metrics': [{k:v for k,v in f.items() if k != 'advances'} for f in fonts],
                             'visual_status': 'structure_preview',
                             'source_mode': 'existing_plaintext_only',
                             'sources': ['CharacterTable', 'ItemTable', 'WeaponBasicTable', 'EquipTable',
