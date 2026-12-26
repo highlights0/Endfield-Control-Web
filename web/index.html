@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>终末地 · 操作页面预览</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="返回主界面"><span class="brand-mark">E<span>F</span></span><span>ENDFIELD<small>终末地 / 操作界面</small></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="#home">主界面</a><a href="#characters">角色</a><a href="#industry">工业计划</a></nav>
+    <button class="resource-button" data-action="coverage"><span class="signal"></span>结构预览<span class="key">i</span></button>
+  </header>
+  <main id="app" aria-busy="true"><div class="loading">正在读取本地明文资料…</div></main>
+  <footer><span><span class="signal"></span>本地预览 · 未连接游戏账号</span><span>背包 / 地图 / 技能图标不在本轮范围</span><button data-action="coverage">查看资源状态 ↗</button></footer>
+  <dialog id="dialog" aria-labelledby="dialogTitle"><div id="dialogContent"></div></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
