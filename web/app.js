@@ -25,8 +25,8 @@ function openDialog(title, body, wide = false) {
 function coverage() {
   const records = data.coverage.panels;
   openDialog('资源状态', `<p class="notice">当前使用真实明文配置构建页面结构。原版布局和贴图尚未补齐，因此页面中的尺寸、色彩和字体是临时样式。</p>
-    <div class="coverage-summary"><div><b>${records.filter(p => p.layout_available).length}/${records.length}</b><span>页面布局已导入</span></div><div><b>${data.coverage.media_count}</b><span>实际图片 / 字体文件</span></div><div><b>${data.characters.length} / ${Object.keys(data.industry.nodes).length}</b><span>角色资料 / 工业节点</span></div></div>
-    <div class="coverage-list">${records.map(p => `<article><div><strong>${escape(p.name)}</strong><span class="tag ${p.layout_available ? 'ok' : ''}">${p.layout_available ? '布局已导入，视觉待核对' : '布局尚未导出'}</span></div>${p.candidates.map((path, i) => `<p><span>${i ? '通用回退' : 'PC 优先'}</span><code>${escape(path)}</code><small>${p.listed.includes(path) ? '已有路径引用' : '本地路径目录未列出'}</small></p>`).join('')}</article>`).join('')}</div>
+    <div class="coverage-summary"><div><b>${data.coverage.source_page_count ?? 0}/${records.length}</b><span>根预制体已提供</span></div><div><b>${records.filter(p => p.layout_available).length}/${records.length}</b><span>保留完整身份的布局已导入</span></div><div><b>${data.coverage.media_count}</b><span>实际图片 / 字体文件</span></div></div>
+    <div class="coverage-list">${records.map(p => `<article><div><strong>${escape(p.name)}</strong><span class="tag ${p.layout_available ? 'ok' : ''}">${p.layout_available ? '布局已导入，视觉待核对' : p.source_file_present ? '文件已提供，引用身份不完整' : '布局尚未导出'}</span></div>${(p.import_issues || []).map(issue=>`<p class="import-issue">${escape(issue)}</p>`).join('')}${p.candidates.map((path, i) => `<p><span>${i ? '通用回退' : 'PC 优先'}</span><code>${escape(path)}</code><small>${p.listed.includes(path) ? '已有路径引用' : '本地路径目录未列出'}</small></p>`).join('')}</article>`).join('')}</div>
     <p class="muted">键鼠输入优先 PC 变体，没有时使用通用预制体。路径存在不等于文件已导出。资源导入只读取明文文件。</p>`, true);
 }
 function home() {

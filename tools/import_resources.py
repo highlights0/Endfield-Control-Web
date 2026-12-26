@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 from pathlib import Path
+from audit_ui_exports import inspect_exports
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'Assets/Beyond/DynamicAssets/'
@@ -175,6 +176,7 @@ def main():
     asset_paths = set(read_json(game / 'ExtendData/Main/StringPathHash.json').values())
     listed = {p.lower() for p in asset_paths if isinstance(p, str)}
     exported = {}
+    received = {}
     roots = [source / 'resources/game/supplemental']
     if args.ui_assets:
         roots.append(args.ui_assets.resolve())
@@ -185,6 +187,10 @@ def main():
             key = canonical(path.relative_to(root))
             if key:
                 exported[key] = path
+        ui_export = root / 'ui'
+        for row in inspect_exports(ui_export)['panels']:
+            if row.get('path'):
+                received[row['path'].lower()] = row
     panels = []
     for name, default_folder in PANELS.items():
         match = re.search(r'^    ' + re.escape(name) + r'\s*=\s*\{(.*?)^    \},?', panel_text, re.M | re.S)
@@ -199,6 +205,13 @@ def main():
                   'listed': [p for p in candidates if p.lower() in listed],
                   'layout_available': available is not None, 'layout': None,
                   'source': 'LuaScripts/UI/Panels/PanelConfig.lua'}
+        supplied = next((received[p.lower()] for p in candidates if p.lower() in received), None)
+        record['source_file_present'] = bool(available or supplied)
+        if supplied:
+            record['supplied_file'] = supplied['file']
+            record['source_format'] = supplied['format']
+            record['import_issues'] = supplied.get('issues', [])
+            record['ambiguous_reference_uses'] = supplied.get('ambiguous_reference_uses', 0)
         if available:
             layout = convert_prefab(available)
             dest = ROOT / f'web/data/layouts/{name}.json'
@@ -227,6 +240,7 @@ def main():
                'weapons': weapons, 'equipment': equipment,
                'industry': {'groups': groups, 'categories': categories, 'layers': layers, 'nodes': nodes},
                'coverage': {'panels': panels, 'media_count': media_count,
+                            'source_page_count': sum(p['source_file_present'] for p in panels),
                             'visual_status': 'structure_preview',
                             'source_mode': 'existing_plaintext_only',
                             'sources': ['CharacterTable', 'ItemTable', 'WeaponBasicTable', 'EquipTable',

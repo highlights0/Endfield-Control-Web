@@ -14,7 +14,28 @@
 
 ## 尚未补齐
 
-本地明文导出中没有主 UI、角色、工业计划的所需预制体与实际纹理。原项目已有提取流程涉及密钥恢复与加密解码，本项目不调用该流程。需要已导出的明文资源才能补齐。
+现有 `resources/game/supplemental/ui/` 已包含九份根预制体和 84 份 Sprite 信息，没有实际 PNG。根文件存在与引用完整性分别判断，不能继续把这些文件标为未提供。
+
+导出中的 `@类型:名称` 不保留对象身份。同一页面有大量同名或空名组件，名称无法代替 `(所属文件, m_FileID, 64位m_PathID)`。外部文件表 `SerializedFile.externals` 未导出，也不能把 `@1:<编号>` 直接解释成子预制体；其中大量引用来自 `m_Script`。修复后的明文导出应保留原始引用、文件表和显示名称，不能按名称或 `m_Dependencies` 的位置猜回身份。
+
+84 份 Texture2D 的 `image data` 为空，记录的像素来源是 `m_StreamData`。其 `archive:/CAB-.../*.resS` 是流引用，不足以证明存在另一个 CDN 清单。仅有 Sprite 子矩形、九宫格和顶点不能补回图像像素。
+
+当前 UnityPy 1.25.4 的 Texture2D 有 `m_Name` 字段，没有 `name` 别名。已有工具使用 `tex.name` 后吞掉异常，会在真正读取图片前跳过对象；因此当前 `texture_count=0` 不能用来判定 ASTC 不支持或所有流源都丢失。ASTC 纹理压缩、流读取和资源容器保护需要分开判断。
+
+现有原始包读取并非标准 UnityFS，仍依赖原项目的受保护资源解码器，本项目不调用该流程，也未继续提取实际像素。
+
+## 已定位的字体资料
+
+已有中文字体配置位于 `supplemental/unity/assets/beyond/initialassets/ui/fonts/cn/`，类型为 `TMPro.TMP_FontAsset`，属于 MonoBehaviour，不应只统计 Unity `Font` 类型来判定是否包含字体。
+
+现有明文资产清单对应关系：
+
+| 字体资产 | 所属 bundle |
+|---|---|
+| `Fonts/CN/DefaultFont_CN_3500.asset`、`DefaultFont_CN_500.asset`、`DefaultFont_CN_Dynamic.asset` | `Data/Bundles/Android/initial/3add424801293fe29591b3eb.ab` |
+| `Fonts/DefaultFont_I18N.asset` | `Data/Bundles/Android/initial/bd24c656f41909751a67107b.ab` |
+
+路径相对 `Assets/Beyond/InitialAssets/UI/`。这里只完成了字体位置与已有配置的核对，没有声称字体像素或可供浏览器使用的字体文件已经导出。
 
 网页“资源状态”逐页显示 PC 与通用候选、已导出文件、未解析图片引用及缺失状态。源路径目录里没有 `_PC` 不代表页面不可用：客户端键鼠输入优先选 `_PC`，没有时使用通用预制体。当前资产路径目录来自已有本地资源，并不能证明 PC 安装包中不存在其他变体。
 
