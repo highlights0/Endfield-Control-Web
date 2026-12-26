@@ -1,3 +1,4 @@
+import {renderSprite} from './native-sprites.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels = {MainHud:'主 UI',QuickMenu:'快捷菜单',CharInfo:'角色总览',CharUpgrade:'角色升级',CharInfoWeapon:'角色武器',CharInfoEquip:'角色装备',CharInfoPotential:'角色潜能',CharInfoProfile:'角色档案',FacTechTree:'工业计划'};
 const num = (value,fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
@@ -83,7 +84,7 @@ function createScene(model,width,height,showHidden,showMissing,fontMetrics) {
       at+=length+num(d.m_Spacing);
     });return overrides;
   }
-  let count=0,missingImages=0;
+  let count=0,missingImages=0,renderedImages=0,unsupportedImages=0;
   const scene=document.createElement('div');scene.className='native-scene';scene.style.width=width+'px';scene.style.height=height+'px';
   function render(node,parentBox,parentElement,override,isRoot=false,ancestry=new Set()) {
     if(!node || exclusions.has(node.id) || ancestry.has(node.id))return;
@@ -126,12 +127,17 @@ function createScene(model,width,height,showHidden,showMissing,fontMetrics) {
         const margin=d.m_margin;if(margin)span.style.padding=`${num(margin.y)}px ${num(margin.z)}px ${num(margin.w)}px ${num(margin.x)}px`;
         el.append(span);
       } else if(/\.(UIImage|Image|UIRawImage|RawImage)$/.test(component.type)) {
+        const pixels=renderSprite(model.media,component,box,node.rect.m_Pivot);
+        if(pixels?.element) {
+          el.prepend(pixels.element);renderedImages++;continue;
+        }
         const graphic=document.createElement('div');graphic.className='native-graphic';
         const sprite=d.m_Sprite || d.m_Texture;
         if(sprite && String(sprite.m_PathID)!=='0') {
-          missingImages++;graphic.classList.add('missing-pixels');
+          if(pixels?.unsupported){unsupportedImages++;graphic.title=pixels.unsupported;}else missingImages++;
+          graphic.classList.add('missing-pixels');
           graphic.style.backgroundColor=rgba(d.m_Color,.05);
-          if(showMissing && box.width>18 && box.height>16)graphic.textContent='缺贴图';
+          if(showMissing && box.width>18 && box.height>16)graphic.textContent=pixels?.unsupported?'绘制待适配':'缺贴图';
         } else graphic.style.backgroundColor=rgba(d.m_Color);
         el.prepend(graphic);
       }
@@ -154,14 +160,14 @@ function createScene(model,width,height,showHidden,showMissing,fontMetrics) {
     }
   }
   render(root,{width,height},scene,null,true);
-  return {scene,count,missingImages};
+  return {scene,count,missingImages,renderedImages,unsupportedImages};
 }
 
 export async function renderNativeLayout(host,catalog,panel='MainHud') {
   const available=catalog.coverage.panels.filter(p=>p.layout_available);
   const record=available.find(p=>p.name===panel) || available[0];
   if(!record) {host.innerHTML='<div class="loading">尚无可用的结构化预制体。</div>';return;}
-  host.innerHTML=`<section class="native-page"><div class="native-toolbar"><label>原版布局 <select id="nativePanel">${available.map(p=>`<option value="${p.name}" ${p.name===record.name?'selected':''}>${labels[p.name] || esc(p.name)}</option>`).join('')}</select></label><label>预览画布 <select id="nativeSize"><option value="1920,1080">1920 × 1080</option><option value="2560,1440">2560 × 1440</option><option value="1280,720">1280 × 720</option></select></label><label><input id="nativeHidden" type="checkbox">显示初始隐藏项</label><label><input id="nativeMissing" type="checkbox">标记缺失贴图</label><button id="nativeInspect" class="outline-button">查看当前状态</button></div><p class="native-notice">控件层级、PC 状态与布局来自实际预制体；根画布由预览宿主初始化。贴图、动态列表和原生动画尚未还原，字体使用系统替代字形。</p><div id="nativeViewport" class="native-viewport"><div class="loading">正在读取原始控件布局…</div></div><div id="nativeStats" class="native-stats"></div></section>`;
+  host.innerHTML=`<section class="native-page"><div class="native-toolbar"><label>原版布局 <select id="nativePanel">${available.map(p=>`<option value="${p.name}" ${p.name===record.name?'selected':''}>${labels[p.name] || esc(p.name)}</option>`).join('')}</select></label><label>预览画布 <select id="nativeSize"><option value="1920,1080">1920 × 1080</option><option value="2560,1440">2560 × 1440</option><option value="1280,720">1280 × 720</option></select></label><label><input id="nativeHidden" type="checkbox">显示初始隐藏项</label><label><input id="nativeMissing" type="checkbox">标记缺失贴图</label><button id="nativeInspect" class="outline-button">查看当前状态</button></div><p class="native-notice">控件层级、PC 状态与布局来自实际预制体，已提供的 PNG 按 Sprite 引用和颜色显示。共享图集、动态列表和原生动画仍待补齐，字体使用系统替代字形。</p><div id="nativeViewport" class="native-viewport"><div class="loading">正在读取原始控件布局…</div></div><div id="nativeStats" class="native-stats"></div></section>`;
   const mount=host.firstElementChild;
   const [model,fonts]=await Promise.all([fetch(record.layout).then(r=>{if(!r.ok)throw Error('布局文件读取失败');return r.json();}),fetch('data/fonts.json').then(r=>r.ok?r.json():[])]);
   if(host.firstElementChild!==mount)return;
@@ -175,12 +181,12 @@ export async function renderNativeLayout(host,catalog,panel='MainHud') {
     const scale=Math.min(1,(viewport.clientWidth-20)/width,(viewport.clientHeight-20)/height);
     const frame=document.createElement('div');frame.className='native-frame';frame.style.width=width*scale+'px';frame.style.height=height*scale+'px';
     last.scene.style.transform=`scale(${scale})`;frame.append(last.scene);viewport.replaceChildren(frame);
-    host.querySelector('#nativeStats').textContent=`${labels[record.name]} · 原始控件 ${model.nodes.length} · 当前绘制 ${last.count} · PC 状态 ${model.pc_states.applied.length} · 可见图片像素待补 ${last.missingImages}${unknownTypes?` · 脚本类型待识别 ${unknownTypes}`:''}`;
+    host.querySelector('#nativeStats').textContent=`${labels[record.name]} · 控件 ${last.count}/${model.nodes.length} · 图片控件有图 ${last.renderedImages} / 待补 ${last.missingImages}${last.unsupportedImages?` / 绘制待适配 ${last.unsupportedImages}`:''} · PC 状态 ${model.pc_states.applied.length}${unknownTypes?` · 脚本类型待识别 ${unknownTypes}`:''}`;
   }
   host.querySelector('#nativePanel').onchange=event=>{location.hash=`native/${event.target.value}`;};
   for(const id of ['nativeSize','nativeHidden','nativeMissing'])host.querySelector('#'+id).onchange=draw;
   host.querySelector('#nativeInspect').onclick=()=>{
-    const event=new CustomEvent('native-layout-info',{detail:{name:record.name,roots:model.roots.length,controls:model.nodes.length,pc:model.pc_states.applied.length,gaps:model.pc_states.unsupported.length,pixels:last.missingImages,unknownTypes}});
+    const event=new CustomEvent('native-layout-info',{detail:{name:record.name,roots:model.roots.length,controls:model.nodes.length,pc:model.pc_states.applied.length,gaps:model.pc_states.unsupported.length,pixels:last.missingImages,rendered:last.renderedImages,unsupported:last.unsupportedImages,unknownTypes}});
     document.dispatchEvent(event);
   };
   viewport.onclick=event=>{

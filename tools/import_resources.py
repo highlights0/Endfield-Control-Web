@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from audit_ui_exports import inspect_exports
 from native_ui import build_script_registry, compile_layout, compile_fonts
+from ui_media import compile_media, external_dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'Assets/Beyond/DynamicAssets/'
@@ -43,10 +44,6 @@ def canonical(path):
                 result = 'assets/beyond/dynamicassets/' + result
             return result.removesuffix('.json') if result.endswith('.prefab.json') else result
     return None
-
-
-def convert_prefab(path, registry=None, translations=None):
-    return compile_layout(read_json(path), registry, translations)
 
 
 def main():
@@ -150,6 +147,8 @@ def main():
     fonts = compile_fonts(roots[0] / 'ui/fonts')
     write_json(ROOT / 'web/data/fonts.json', fonts)
     native_industry = None
+    dependencies = []
+    embedded_media_count = 0
     for name, default_folder in PANELS.items():
         match = re.search(r'^    ' + re.escape(name) + r'\s*=\s*\{(.*?)^    \},?', panel_text, re.M | re.S)
         if not match:
@@ -173,13 +172,20 @@ def main():
             record['import_issues'] = supplied.get('issues', [])
             record['ambiguous_reference_uses'] = supplied.get('ambiguous_reference_uses', 0)
         if available:
-            layout = convert_prefab(available, registry, cn)
+            document = read_json(available)
+            layout = compile_layout(document, registry, cn)
+            layout['media'] = compile_media(document, available.parent, name, ROOT / 'web')
+            embedded_media_count += layout['media']['png_count']
+            dependencies.append(external_dependencies(document))
             dest = ROOT / f'web/data/layouts/{name}.json'
             write_json(dest, layout)
             record.update(layout=f'data/layouts/{name}.json', node_count=len(layout['nodes']),
                           omitted_media_count=layout['omitted_media_count'],
                           pc_state_count=len(layout['pc_states']['applied']),
-                          pc_state_gaps=len(layout['pc_states']['unsupported']))
+                          pc_state_gaps=len(layout['pc_states']['unsupported']),
+                          embedded_png_count=layout['media']['png_count'],
+                          embedded_texture_count=len(layout['media']['textures']),
+                          available_sprite_count=layout['media']['available_sprites'])
             if name == 'FacTechTree':
                 bound = layout['bindings'].get('nodeCell', {}).get('node')
                 node = next((n for n in layout['nodes'] if n['id'] == bound), None)
@@ -189,7 +195,7 @@ def main():
                                        'config': layout['config']}
         panels.append(record)
     # 只复制相关 UI 纹理：排除技能、地图与背包，避免整份游戏资产进入网页。
-    media_count = 0
+    media_count = embedded_media_count
     for root in roots:
         for path in root.rglob('*'):
             if not path.is_file() or path.suffix.lower() not in {'.png', '.jpg', '.webp', '.ttf', '.otf'}:
@@ -218,6 +224,7 @@ def main():
                                         'FacSTTGroupTable', 'FacSTTCategoryTable', 'FacSTTLayerTable',
                                         'FacSTTNodeTable', 'I18nTextTable_CN']}}
     write_json(ROOT / 'web/data/catalog.json', catalog)
+    write_json(ROOT / 'local/ui-external-dependencies.json', dependencies)
     print(json.dumps({'characters': len(characters), 'industry_nodes': len(nodes),
                       'panels': len(panels), 'available_layouts': sum(p['layout_available'] for p in panels),
                       'media_files': media_count, 'visual_status': 'structure_preview'}, ensure_ascii=False))

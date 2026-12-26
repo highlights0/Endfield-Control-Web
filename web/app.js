@@ -25,10 +25,10 @@ function openDialog(title, body, wide = false) {
 }
 function coverage() {
   const records = data.coverage.panels;
-  openDialog('资源状态', `<p class="notice">九份预制体的控件树已导入，可在“原版布局”查看锚点、尺寸和键鼠状态。图片像素仍缺失，字体暂用系统字形；主界面、角色和工业计划中的资料浏览页仍采用网页预览样式。</p>
+  openDialog('资源状态', `<p class="notice">九份预制体的控件树已导入，可在“原版布局”查看锚点、尺寸和键鼠状态。已接入本地内嵌 PNG，共享图片与字体图集仍待补齐；主界面、角色和工业计划中的资料浏览页仍采用网页预览样式。</p>
     <div class="coverage-summary"><div><b>${data.coverage.source_page_count ?? 0}/${records.length}</b><span>根预制体已提供</span></div><div><b>${records.filter(p => p.layout_available).length}/${records.length}</b><span>控件层级已导入</span></div><div><b>${data.coverage.font_metrics?.length || 0}</b><span>TMP 字形配置</span></div><div><b>${data.coverage.media_count}</b><span>可用图片 / 字体文件</span></div></div>
     <p class="muted small">${(data.coverage.font_metrics || []).map(f=>`${escape(f.name)}：${f.glyph_count} 字形`).join('；')}。字形配置与实际字体像素分别统计。</p>
-    <div class="coverage-list">${records.map(p => `<article><div><strong>${escape(p.name)}</strong><span class="tag ${p.layout_available ? 'ok' : ''}">${p.layout_available ? '层级已导入，贴图待补' : p.source_file_present ? '文件已提供，引用需检查' : '布局尚未导出'}</span></div>${(p.import_issues || []).map(issue=>`<p class="import-issue">${escape(issue)}</p>`).join('')}${p.layout_available?`<p class="small muted">${p.node_count} 个控件 · ${p.pc_state_count || 0} 个明确的键鼠状态配置</p>`:''}${p.candidates.map((path, i) => `<p><span>${i ? '通用回退' : 'PC 优先'}</span><code>${escape(path)}</code><small>${p.listed.includes(path) ? '已有路径引用' : '本地路径目录未列出'}</small></p>`).join('')}</article>`).join('')}</div>
+    <div class="coverage-list">${records.map(p => `<article><div><strong>${escape(p.name)}</strong><span class="tag ${p.layout_available ? 'ok' : ''}">${p.layout_available ? (p.embedded_png_count ? '内嵌图片已接入，共享待补' : '层级已导入，共享图片待补') : p.source_file_present ? '文件已提供，引用需检查' : '布局尚未导出'}</span></div>${(p.import_issues || []).map(issue=>`<p class="import-issue">${escape(issue)}</p>`).join('')}${p.layout_available?`<p class="small muted">${p.node_count} 个控件 · ${p.pc_state_count || 0} 个明确的键鼠状态配置 · 内嵌 PNG ${p.embedded_png_count || 0}/${p.embedded_texture_count || 0}</p>`:''}${p.candidates.map((path, i) => `<p><span>${i ? '通用回退' : 'PC 优先'}</span><code>${escape(path)}</code><small>${p.listed.includes(path) ? '已有路径引用' : '本地路径目录未列出'}</small></p>`).join('')}</article>`).join('')}</div>
     <p class="muted">键鼠输入优先 PC 变体，没有时使用通用预制体。路径存在不等于文件已导出。资源导入只读取明文文件。</p>`, true);
 }
 function home() {
@@ -36,7 +36,7 @@ function home() {
     <div class="home-panels"><a class="feature feature-character" href="#characters"><div class="feature-art">${icon('character', 112)}</div><span class="feature-number">01 / CHARACTER</span><div class="feature-caption"><div><h2>角色</h2><p>总览 / 武器 / 装备 / 潜能</p></div>${icon('arrow', 32)}</div><div class="feature-meta">${data.characters.length} 份静态资料<span>进入系统</span></div></a>
     <a class="feature feature-industry" href="#industry"><div class="feature-art">${icon('industry', 112)}</div><span class="feature-number">02 / INDUSTRIAL PLAN</span><div class="feature-caption"><div><h2>工业计划</h2><p>基础工业计划 / 武陵工业计划</p></div>${icon('arrow', 32)}</div><div class="feature-meta">${Object.keys(data.industry.nodes).length} 个配置节点<span>进入系统</span></div></a>
     <div class="pending-panels"><div class="pending-title">后续操作页面</div>${['队伍编成','武器养成','装备管理','基地管理'].map((name, i) => `<div><span>${String(i+3).padStart(2,'0')}</span><b>${name}</b><small>待接入</small></div>`).join('')}<p>按页面逐步补齐。当前不展示模拟的账号进度。</p></div></div>
-    <div class="home-status"><div><span class="cross">+</span><span>当前资料来源</span><b>本地明文表与 Lua</b></div><div><span>布局与贴图</span><button data-action="coverage">9 份层级已导入，贴图待补 ${icon('arrow',16)}</button></div><div><span>账号连接</span><b class="muted">未接入</b></div></div>
+    <div class="home-status"><div><span class="cross">+</span><span>当前资料来源</span><b>本地明文表与 Lua</b></div><div><span>布局与贴图</span><button data-action="coverage">9 份层级、84 张内嵌贴图已导入 ${icon('arrow',16)}</button></div><div><span>账号连接</span><b class="muted">未接入</b></div></div>
     <div class="preview-note">页面结构预览 · 视觉参数尚未与原版 PC 预制体对齐</div></section>`;
 }
 function characterList() {
@@ -115,7 +115,7 @@ function render() {
   if(route.startsWith('native'))renderNativeLayout(app,data,route.split('/')[1] || 'MainHud').catch(error=>{app.innerHTML=`<div class="loading error">布局读取失败：${escape(error.message)}</div>`;});
   else if(route==='characters') character(); else if(route==='industry') industry(); else home();
 }
-document.addEventListener('native-layout-info',event=>{const d=event.detail;openDialog('原始布局状态',`<p class="notice">${escape(d.name)}：${d.controls} 个控件，${d.pc} 个键鼠状态配置，${d.gaps} 个待处理状态、${d.unknownTypes} 种脚本引用待识别，当前绘制中有 ${d.pixels} 个图片引用缺少像素。</p><p class="paragraph">根画布由网页宿主初始化；子控件读取原始锚点、尺寸、层级与状态配置。这是静态布局预览，尚未执行游戏里的动态列表和动画，也未连接账号操作。</p>`);});
+document.addEventListener('native-layout-info',event=>{const d=event.detail;openDialog('原始布局状态',`<p class="notice">${escape(d.name)}：${d.controls} 个控件，${d.pc} 个键鼠状态配置，${d.gaps} 个待处理状态、${d.unknownTypes} 种脚本引用待识别，当前可见图片控件中 ${d.rendered} 个有图、${d.pixels} 个缺像素、${d.unsupported} 个绘制类型待适配。</p><p class="paragraph">根画布由网页宿主初始化；子控件读取原始锚点、尺寸、层级与状态配置。这是静态布局预览，尚未执行游戏里的动态列表和动画，也未连接账号操作。</p>`);});
 document.addEventListener('native-control-preview',event=>{openDialog('控件预览',`<p class="notice">${escape(event.detail.name)}：操作尚未接入。</p><p class="muted small">该控件按原始预制体呈现，当前不会向游戏提交请求。</p>`);});
 function unavailable(title, body) {
   openDialog(title, `<p class="notice">${body}</p><div class="operation-state"><span>账号连接</span><b>尚未接入</b></div><div class="dialog-actions"><button class="outline-button" data-action="close">返回</button><button class="yellow-button" disabled>提交不可用</button></div>`);

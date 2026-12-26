@@ -2,7 +2,7 @@
 
 ## 当前导入内容
 
-九份结构化根预制体、四份 TMP 字形配置、角色静态资料与四号谷地/武陵工业科技表已接入。预制体入口是 `resources/game/supplemental/ui/manifest.json`；各页面为 `{名称}/prefab.json`，字体为 `fonts/*.json`。
+九份结构化根预制体、84 张内嵌纹理 PNG、四份 TMP 字形配置、角色静态资料与四号谷地/武陵工业科技表已接入。预制体入口是 `resources/game/supplemental/ui/manifest.json`；各页面为 `{名称}/prefab.json`，字体为 `fonts/*.json`。
 
 | 页面 | GameObject/Transform 节点数 | 显式键鼠状态数 |
 |---|---:|---:|
@@ -43,9 +43,15 @@
 
 已导入的字体字符数为：CN_3500：3746，CN_500：475，CN_Dynamic：72，I18N：311。字形度量和字符到字形映射可辅助文本排版；图集引用仍不等于字体像素，当前使用系统替代字形。
 
-84 份 Texture2D 的像素来自 `m_StreamData` 指向的 `archive:/CAB-.../*.resS`，当前没有可用 PNG。流引用仅给出路径、offset 和 size，尚未建立 CAB 到实际流文件的来源映射，不能据此认定存在另一条 CDN 接口。Sprite 的切片、九宫格与顶点保留供像素补齐后使用。
+84 张已导出 PNG 位于各面板的 `textures/`，尺寸与对应 Texture2D 一致。导入器按导出文件名定位 PNG，再通过带文件作用域的对象 ID 连接 `Image.m_Sprite → Sprite.m_RD.texture → Texture2D`，不把图片名称当作对象身份。全部 84 个本地 Sprite 已连接。
 
-资源状态分别显示根文件、控件树、字形配置和实际媒体文件数量。缺失图片使用几何占位，默认不叠加文字标签，可手动打开“标记缺失贴图”。
+`web/native-sprites.js` 按 Sprite 矩形转换 Unity 底部原点坐标，通过 SVG 显示切片并逐通道乘以 `Image.m_Color`，保留原图颜色和透明度；支持普通拉伸、保持比例、九宫格、无边框平铺、水平/垂直填充。旋转打包、紧密网格、独立 alpha、带边框平铺与部分径向填充尚未实现，会计入绘制缺口，不冒充缺少 PNG。
+
+内嵌 PNG 不覆盖外部共享对象，MainHud 当前没有本地 Texture2D，故仍无可用本地图片。四份字体只有字形表，`fonts/` 下尚无图集 PNG，继续使用系统字形。
+
+外部引用清单 `local/ui-external-dependencies.json` 保留 CAB 路径、目标 path ID、引用对象和字段位置；类别由使用字段标注，不冒充目标真实类型。MainHud 的 `CAB-5f527d7b7706baccdad9f794cf46420c` 在当前数据中用于 `m_Script`，没有被 Image 的图片字段引用，不能当作共享图片包处理。
+
+资源状态分别显示根文件、控件树、字形配置和实际媒体文件数量。可用图片按实际切片显示，缺失图片使用几何占位。默认不叠加缺口文字，可手动打开“标记缺失贴图”。页面分别统计有图、缺像素与绘制类型待适配的图片控件；控件实例数不等于 PNG 文件数。
 
 ## 其他明文来源
 
